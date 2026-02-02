@@ -129,3 +129,40 @@ class TestFunctionResource:
         content = await resource.read()
         assert content == "Hello, world!"
         assert resource.mime_type == "text/plain"
+
+    async def test_custom_attributes_preserved(self):
+        """Test that custom function attributes are preserved on FunctionResource."""
+        from fastmcp.server.context import Context
+
+        def custom_decorator(**metadata):
+            """Decorator that adds custom attributes to functions."""
+
+            def decorator(fn):
+                fn._custom_metadata = metadata
+                return fn
+
+            return decorator
+
+        # Test with dependency injection - this will trigger wrapping
+        @custom_decorator(client="mobile", format="json")
+        def my_resource_with_context(ctx: Context) -> str:
+            return "content"
+
+        resource = FunctionResource.from_function(
+            uri="function://test",
+            fn=my_resource_with_context,
+        )
+
+        # Custom attributes should be accessible on the stored function
+        # Check that the original function has the attribute
+        assert hasattr(my_resource_with_context, "_custom_metadata")
+        assert my_resource_with_context._custom_metadata == {
+            "client": "mobile",
+            "format": "json",
+        }
+
+        # But the resource.fn should ALSO have it (currently it doesn't due to wrapping)
+        assert hasattr(resource.fn, "_custom_metadata"), (
+            "Custom attribute lost on wrapped function"
+        )
+        assert resource.fn._custom_metadata == {"client": "mobile", "format": "json"}

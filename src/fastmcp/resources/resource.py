@@ -206,11 +206,8 @@ class FunctionResource(Resource):
             task_config = task
         task_config.validate_function(fn, func_name)
 
-        # Wrap fn to handle dependency resolution internally
-        wrapped_fn = without_injected_parameters(fn)
-
         return cls(
-            fn=wrapped_fn,
+            fn=fn,
             uri=uri,
             name=name or get_fn_name(fn),
             title=title,
@@ -226,9 +223,9 @@ class FunctionResource(Resource):
 
     async def read(self) -> str | bytes:
         """Read the resource by calling the wrapped function."""
-        # self.fn is wrapped by without_injected_parameters which handles
-        # dependency resolution internally
-        result = self.fn()
+        # Wrap fn at call time to preserve custom attributes on the original function
+        wrapped_fn = without_injected_parameters(self.fn)
+        result = wrapped_fn()
         if inspect.isawaitable(result):
             result = await result
 
